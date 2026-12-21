@@ -1,0 +1,51 @@
+name: Build Unsigned ShieldBrowse IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned ShieldBrowse.app (Release, iphoneos, arm64)
+        run: |
+          xcodebuild \
+            -project ShieldBrowse.xcodeproj \
+            -scheme ShieldBrowse \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package ShieldBrowse.ipa (Sideloadly compatible)
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/ShieldBrowse.app"
+          rm -rf Payload ShieldBrowse.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry ShieldBrowse.ipa Payload
+
+      - name: Upload ShieldBrowse.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShieldBrowse-IPA
+          path: ShieldBrowse.ipa
+          retention-days: 30
